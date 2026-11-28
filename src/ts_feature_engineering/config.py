@@ -172,12 +172,10 @@ class OutputConfig:
 
     Attributes:
         output_dir: Directory for figures and CSV outputs.
-        figure_dpi: Resolution of saved figures (dots per inch).
         show: Open figures in a window after saving them.
     """
 
     output_dir: Path = Path("figures")
-    figure_dpi: int = 150
     show: bool = False
 
 

@@ -21,7 +21,7 @@ from ts_feature_engineering.plotting import (
     CONTEXT_ALPHA,
     DATA_COLOR,
     REFERENCE_COLOR,
-    offset_spines,
+    STYLE_PATH,
     save_figure,
 )
 from ts_feature_engineering.transforms import add_shifted_rolling_mean, scale_train_test
@@ -161,20 +161,20 @@ def engineer_features(
 
 
 def plot_feature_engineering(
-    split: FeatureSplit, output_dir: Path, dpi: int, show: bool, rolling_window_days: int
+    split: FeatureSplit, output_dir: Path, show: bool, rolling_window_days: int
 ) -> Path:
     """Plot original, standardized and rolling-mean series for both splits.
 
     Args:
         split: Engineered train and test frames.
         output_dir: Directory for the PNG.
-        dpi: Resolution in dots per inch.
         show: Display the figure after saving.
         rolling_window_days: Window used for the rolling mean (for the legend).
 
     Returns:
         Path of the saved figure.
     """
+    plt.style.use(STYLE_PATH)
     train, test = split.train, split.test
     fig, axes = plt.subplots(3, 1, figsize=FIGURE_SIZE_INCHES, sharex=True)
     panels = [
@@ -182,7 +182,14 @@ def plot_feature_engineering(
         ("scaled", "Standardized Values", "Train (Scaled)", "Test (Scaled)"),
     ]
     for ax, (column, ylabel, train_label, test_label) in zip(axes[:2], panels, strict=True):
-        ax.plot(train.index, train[column], label=train_label, color=DATA_COLOR, linewidth=1)
+        ax.plot(
+            train.index,
+            train[column],
+            label=train_label,
+            color=DATA_COLOR,
+            linestyle="-",
+            linewidth=1,
+        )
         ax.plot(test.index, test[column], label=test_label, color=DATA_COLOR, linestyle="--")
         ax.set_ylabel(ylabel)
     axes[0].set_title("Time Series Feature Engineering")
@@ -190,7 +197,9 @@ def plot_feature_engineering(
     ax = axes[2]
     ma_label = f"{rolling_window_days}-day MA"
     for frame, name, style in ((train, "Train", "-"), (test, "Test", "--")):
-        ax.plot(frame.index, frame[VALUES_COLUMN], color=DATA_COLOR, alpha=CONTEXT_ALPHA)
+        ax.plot(
+            frame.index, frame[VALUES_COLUMN], color=DATA_COLOR, linestyle="-", alpha=CONTEXT_ALPHA
+        )
         ax.plot(
             frame.index,
             frame["rolling_mean"],
@@ -204,5 +213,4 @@ def plot_feature_engineering(
     for ax in axes:
         ax.axvline(train.index[-1], color=REFERENCE_COLOR, linestyle="--", linewidth=1)
         ax.legend(loc="upper left")
-        offset_spines(ax)
-    return save_figure(fig, output_dir / FIGURE_NAME, dpi, show)
+    return save_figure(fig, output_dir / FIGURE_NAME, show)

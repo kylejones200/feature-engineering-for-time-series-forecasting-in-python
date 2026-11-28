@@ -20,7 +20,7 @@ from ts_feature_engineering.config import TemperatureConfig
 from ts_feature_engineering.plotting import (
     DATA_COLOR,
     REFERENCE_COLOR,
-    offset_spines,
+    STYLE_PATH,
     save_figure,
 )
 
@@ -220,23 +220,21 @@ def run_supervised_example(config: TemperatureConfig) -> SupervisedResult:
     )
 
 
-def plot_forecast_and_residuals(
-    result: SupervisedResult, output_dir: Path, dpi: int, show: bool
-) -> Path:
+def plot_forecast_and_residuals(result: SupervisedResult, output_dir: Path, show: bool) -> Path:
     """Plot actual vs predicted test temperature and the residuals.
 
     Args:
         result: Output of ``run_supervised_example``.
         output_dir: Directory for the PNG.
-        dpi: Resolution in dots per inch.
         show: Display the figure after saving.
 
     Returns:
         Path of the saved figure.
     """
+    plt.style.use(STYLE_PATH)
     fig, (ax1, ax2) = plt.subplots(2, 1, figsize=FORECAST_FIGURE_SIZE_INCHES)
     test_indices = np.arange(result.test_start, result.test_start + len(result.y_test))
-    ax1.plot(test_indices, result.y_test, label="Actual", color=DATA_COLOR)
+    ax1.plot(test_indices, result.y_test, label="Actual", color=DATA_COLOR, linestyle="-")
     ax1.plot(test_indices, result.y_pred_test, label="Predicted", color=DATA_COLOR, linestyle="--")
     ax1.set_ylabel("Temperature (°C)")
     ax1.set_title("Temperature Forecasting: Actual vs Predicted")
@@ -248,29 +246,24 @@ def plot_forecast_and_residuals(
     ax2.set_xlabel("Predicted Temperature (°C)")
     ax2.set_ylabel("Residuals (°C)")
     ax2.set_title("Residual Plot")
-    for ax in (ax1, ax2):
-        offset_spines(ax)
-    return save_figure(fig, output_dir / FORECAST_FIGURE_NAME, dpi, show)
+    return save_figure(fig, output_dir / FORECAST_FIGURE_NAME, show)
 
 
-def plot_feature_importance(
-    result: SupervisedResult, output_dir: Path, dpi: int, show: bool
-) -> Path:
+def plot_feature_importance(result: SupervisedResult, output_dir: Path, show: bool) -> Path:
     """Plot Random Forest importance of each lag day.
 
     Args:
         result: Output of ``run_supervised_example``.
         output_dir: Directory for the PNG.
-        dpi: Resolution in dots per inch.
         show: Display the figure after saving.
 
     Returns:
         Path of the saved figure.
     """
+    plt.style.use(STYLE_PATH)
     names = [f"Day-{i + 1}" for i in range(len(result.feature_importances))]
     fig, ax = plt.subplots(figsize=IMPORTANCE_FIGURE_SIZE_INCHES)
     ax.barh(names, result.feature_importances, color=DATA_COLOR)
     ax.set_xlabel("Importance")
     ax.set_title("Feature Importance: Which Days Matter Most?")
-    offset_spines(ax)
-    return save_figure(fig, output_dir / IMPORTANCE_FIGURE_NAME, dpi, show)
+    return save_figure(fig, output_dir / IMPORTANCE_FIGURE_NAME, show)

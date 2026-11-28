@@ -15,7 +15,7 @@ from sklearn.metrics import mean_absolute_percentage_error
 from statsmodels.tsa.holtwinters import ExponentialSmoothing
 
 from ts_feature_engineering.config import ErcotConfig
-from ts_feature_engineering.plotting import DATA_COLOR, offset_spines, save_figure
+from ts_feature_engineering.plotting import DATA_COLOR, STYLE_PATH, save_figure
 
 DATE_COLUMN = "date"  # timestamp column of ercot_load_data.csv
 VALUES_COLUMN = "values"  # load column of ercot_load_data.csv
@@ -120,26 +120,34 @@ def run_ercot_forecast(config: ErcotConfig) -> ForecastResult:
     return forecast_exponential_smoothing(train, hold_out, config)
 
 
-def plot_forecast(result: ForecastResult, output_dir: Path, dpi: int, show: bool) -> Path:
+def plot_forecast(result: ForecastResult, output_dir: Path, show: bool) -> Path:
     """Plot train, hold-out actuals and the forecast.
 
     Args:
         result: Output of ``forecast_exponential_smoothing``.
         output_dir: Directory for the PNG.
-        dpi: Resolution in dots per inch.
         show: Display the figure after saving.
 
     Returns:
         Path of the saved figure.
     """
+    plt.style.use(STYLE_PATH)
     train, hold_out = result.train, result.hold_out
     fig, ax = plt.subplots(figsize=FIGURE_SIZE_INCHES)
-    ax.plot(train[DATE_COLUMN], train[VALUES_COLUMN], label="Train", color=DATA_COLOR, linewidth=1)
+    ax.plot(
+        train[DATE_COLUMN],
+        train[VALUES_COLUMN],
+        label="Train",
+        color=DATA_COLOR,
+        linestyle="-",
+        linewidth=1,
+    )
     ax.plot(
         hold_out[DATE_COLUMN],
         hold_out[VALUES_COLUMN],
         label="Test (Actual)",
         color=DATA_COLOR,
+        linestyle="-",
         linewidth=1,
         marker="o",
         markersize=3,
@@ -155,5 +163,4 @@ def plot_forecast(result: ForecastResult, output_dir: Path, dpi: int, show: bool
     ax.set_xlabel("Date")
     ax.set_ylabel("Values")
     ax.legend()
-    offset_spines(ax)
-    return save_figure(fig, output_dir / FIGURE_NAME, dpi, show)
+    return save_figure(fig, output_dir / FIGURE_NAME, show)

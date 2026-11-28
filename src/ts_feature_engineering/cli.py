@@ -17,7 +17,6 @@ import numpy as np
 
 from ts_feature_engineering import ercot, polars_impl, supervised, synthetic, transforms
 from ts_feature_engineering.config import RunConfig, ToyExampleConfig
-from ts_feature_engineering.plotting import apply_style
 
 SECTIONS = ("toy", "synthetic", "ercot", "temperature", "polars")
 CONFIG_SECTIONS = (*SECTIONS, "output")
@@ -172,7 +171,6 @@ def run_synthetic_example(config: RunConfig) -> None:
     path = synthetic.plot_feature_engineering(
         split,
         config.output.output_dir,
-        config.output.figure_dpi,
         config.output.show,
         config.synthetic.rolling_window_days,
     )
@@ -189,9 +187,7 @@ def run_ercot_example(config: RunConfig) -> None:
     result = ercot.run_ercot_forecast(config.ercot)
     print(f"Train: {len(result.train)} hours | Hold-out: {len(result.hold_out)} hours")
     print(f"MAPE: {result.mape * PERCENT:.2f}%")
-    path = ercot.plot_forecast(
-        result, config.output.output_dir, config.output.figure_dpi, config.output.show
-    )
+    path = ercot.plot_forecast(result, config.output.output_dir, config.output.show)
     print(f"Saved: {path}")
 
 
@@ -213,7 +209,7 @@ def run_temperature_example(config: RunConfig) -> None:
         print(f"Day +{day} RMSE: {rmse:.2f}°C")
     out = config.output
     for plot in (supervised.plot_forecast_and_residuals, supervised.plot_feature_importance):
-        print(f"Saved: {plot(result, out.output_dir, out.figure_dpi, out.show)}")
+        print(f"Saved: {plot(result, out.output_dir, out.show)}")
 
 
 def run_polars_example(config: RunConfig) -> None:
@@ -249,7 +245,6 @@ def main(argv: Sequence[str] | None = None) -> None:
     """
     args = build_parser().parse_args(argv)
     config = build_config(args)
-    apply_style()
     runners = {
         "toy": lambda: run_toy_examples(config.toy),
         "synthetic": lambda: run_synthetic_example(config),
