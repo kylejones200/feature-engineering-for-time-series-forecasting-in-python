@@ -69,6 +69,8 @@ is Monday = 0 in both.
 Output of `uv run python -m ts_feature_engineering` (Python 3.12, lock in `uv.lock`). Each
 number is identical to running the post's code blocks verbatim on the same data.
 
+The full log of that run is in [`output.log`](output.log) (`--output-log` writes it elsewhere).
+
 | Section | Result |
 |---|---|
 | Scaling `[10, 20, 30, 40, 50]` | Min-Max `[0, 0.25, 0.5, 0.75, 1]`; z-scores `[-1.414, -0.707, 0, 0.707, 1.414]` |

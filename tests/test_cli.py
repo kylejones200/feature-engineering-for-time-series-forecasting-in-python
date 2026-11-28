@@ -40,9 +40,19 @@ def test_overrides_parse_each_type() -> None:
     assert args.sections == ["toy"]
 
 
-def test_toy_section_logs_article_values(caplog) -> None:
+def test_toy_section_logs_article_values(caplog, tmp_path) -> None:
     caplog.set_level(logging.INFO)
-    cli.main(["--sections", "toy"])
+    cli.main(["--sections", "toy", "--output-log", str(tmp_path / "output.log")])
     out = caplog.text
     assert "First Difference: [2. 3. 4. 5.]" in out
     assert "Min-Max Scaled: [0.   0.25 0.5  0.75 1.  ]" in out
+
+
+def test_output_log_holds_reported_lines(caplog, tmp_path) -> None:
+    caplog.set_level(logging.INFO)
+    output_log = tmp_path / "logs" / "output.log"
+    cli.main(["--sections", "toy", "--output-log", str(output_log)])
+    text = output_log.read_text(encoding="utf-8")
+    assert "First Difference: [2. 3. 4. 5.]" in text
+    assert "Min-Max Scaled: [0.   0.25 0.5  0.75 1.  ]" in text
+    assert text == "".join(f"{record.getMessage()}\n" for record in caplog.records)
