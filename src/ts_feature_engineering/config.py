@@ -11,6 +11,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# Repository layout: this file is src/ts_feature_engineering/config.py, so the root is two up.
+REPO_ROOT = Path(__file__).resolve().parents[2]
+OUTPUT_LOG = REPO_ROOT / "output.log"  # copy of every reported line, rewritten each run
+
 ERCOT_LOAD_URL = (
     "https://raw.githubusercontent.com/kylejones200/datasets/main/power/ercot-load/"
     "ercot_load_data.csv"

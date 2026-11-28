@@ -18,13 +18,14 @@ from pathlib import Path
 import numpy as np
 
 from ts_feature_engineering import ercot, polars_impl, supervised, synthetic, transforms
-from ts_feature_engineering.config import RunConfig, ToyExampleConfig
+from ts_feature_engineering.config import OUTPUT_LOG, RunConfig, ToyExampleConfig
 
 SECTIONS = ("toy", "synthetic", "ercot", "temperature", "polars")
 CONFIG_SECTIONS = (*SECTIONS, "output")
 PERCENT = 100  # fraction-to-percent factor
 PREVIEW_ROWS = 5  # rows shown by DataFrame previews, as pandas .head()
 LAG_MATRIX_NAME = "lag_matrix.csv"
+LOG_FORMAT = "%(message)s"  # bare report lines, no timestamps, so output.log is reproducible
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,12 @@ def build_parser() -> argparse.ArgumentParser:
         choices=SECTIONS,
         default=list(SECTIONS),
         help="article sections to run (default: all)",
+    )
+    parser.add_argument(
+        "--output-log",
+        type=Path,
+        default=OUTPUT_LOG,
+        help=f"file that receives a copy of every reported line (default: {OUTPUT_LOG.name})",
     )
     defaults = RunConfig()
     for section in CONFIG_SECTIONS:
@@ -249,8 +256,47 @@ def main(argv: Sequence[str] | None = None) -> None:
     Args:
         argv: Command line arguments (defaults to ``sys.argv[1:]``).
     """
-    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = build_parser().parse_args(argv)
+    file_handler = configure_logging(args.output_log)
+    try:
+        run_sections(args)
+    finally:
+        logging.getLogger().removeHandler(file_handler)
+        file_handler.close()
+
+
+def configure_logging(output_log: Path) -> logging.FileHandler:
+    """Send report lines to stdout and to ``output_log`` (rewritten each run).
+
+    Library warnings use the ``warnings`` module and go to stderr, so they stay
+    out of the file.
+
+    Args:
+        output_log: File that receives a copy of every reported line.
+
+    Returns:
+        The file handler, for the caller to remove and close when the run ends.
+    """
+    output_log.parent.mkdir(parents=True, exist_ok=True)
+    file_handler = logging.FileHandler(output_log, mode="w", encoding="utf-8")
+    file_handler.setFormatter(logging.Formatter(LOG_FORMAT))
+    logging.basicConfig(
+        level=logging.INFO,
+        format=LOG_FORMAT,
+        handlers=[logging.StreamHandler(sys.stdout), file_handler],
+    )
+    root = logging.getLogger()
+    if file_handler not in root.handlers:  # basicConfig is a no-op once root has handlers
+        root.addHandler(file_handler)
+    return file_handler
+
+
+def run_sections(args: argparse.Namespace) -> None:
+    """Run the article sections chosen on the command line.
+
+    Args:
+        args: Parsed arguments from ``build_parser``.
+    """
     config = build_config(args)
     runners = {
         "toy": lambda: run_toy_examples(config.toy),
