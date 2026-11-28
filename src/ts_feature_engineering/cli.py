@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import logging
+import sys
 import typing
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -23,6 +25,8 @@ CONFIG_SECTIONS = (*SECTIONS, "output")
 PERCENT = 100  # fraction-to-percent factor
 PREVIEW_ROWS = 5  # rows shown by DataFrame previews, as pandas .head()
 LAG_MATRIX_NAME = "lag_matrix.csv"
+
+logger = logging.getLogger(__name__)
 
 
 def parse_bool(text: str) -> bool:
@@ -122,35 +126,35 @@ def build_config(args: argparse.Namespace) -> RunConfig:
 
 
 def run_toy_examples(config: ToyExampleConfig) -> None:
-    """Print the results of the scaling, differencing, derivative and memory snippets.
+    """Log the results of the scaling, differencing, derivative and memory snippets.
 
     Args:
         config: Toy example settings.
     """
-    print("== Scaling ==")
-    print("Min-Max Scaled:", transforms.scale_minmax(config.scaling_values))
-    print("Standardized:", transforms.standardize(config.scaling_values))
-    print("== Differencing ==")
-    print("First Difference:", transforms.difference_series(config.change_values))
-    print("== Derivatives ==")
+    logger.info("== Scaling ==")
+    logger.info("Min-Max Scaled: %s", transforms.scale_minmax(config.scaling_values))
+    logger.info("Standardized: %s", transforms.standardize(config.scaling_values))
+    logger.info("== Differencing ==")
+    logger.info("First Difference: %s", transforms.difference_series(config.change_values))
+    logger.info("== Derivatives ==")
     first, second = transforms.compute_derivatives(config.change_values)
-    print("First Derivative (Rate of Change):", first)
-    print("Second Derivative (Acceleration):", second)
+    logger.info("First Derivative (Rate of Change): %s", first)
+    logger.info("Second Derivative (Acceleration): %s", second)
 
-    print("== Memory: lagged values and rate of change ==")
+    logger.info("== Memory: lagged values and rate of change ==")
     walk = transforms.simulate_random_walk(config.random_walk_steps, config.seed)
     memory = transforms.build_memory_features(walk, config.memory_lags)
     memory["rolling_mean"] = transforms.add_shifted_rolling_mean(
         memory[transforms.VALUE_COLUMN], config.rolling_window
     )
-    print(f"Feature frame shape: {memory.shape}")
-    print(memory.head(PREVIEW_ROWS).round(4).to_string())
+    logger.info("Feature frame shape: %s", memory.shape)
+    logger.info("%s", memory.head(PREVIEW_ROWS).round(4).to_string())
     seasonal = transforms.decompose_seasonality(walk, config.decompose_period)["seasonal"]
-    print("Seasonal component (head):", seasonal.head(PREVIEW_ROWS).round(4).tolist())
+    logger.info("Seasonal component (head): %s", seasonal.head(PREVIEW_ROWS).round(4).tolist())
     calendar = transforms.build_month_year_features(
         len(memory), config.calendar_start, config.calendar_freq
     )
-    print(calendar.head(PREVIEW_ROWS).to_string())
+    logger.info("%s", calendar.head(PREVIEW_ROWS).to_string())
 
 
 def run_synthetic_example(config: RunConfig) -> None:
@@ -159,14 +163,16 @@ def run_synthetic_example(config: RunConfig) -> None:
     Args:
         config: Full run configuration.
     """
-    print("== Synthetic daily series: feature engineering ==")
+    logger.info("== Synthetic daily series: feature engineering ==")
     frame = synthetic.generate_synthetic_daily(config.synthetic)
     train, test = synthetic.split_temporal(frame, config.synthetic.train_fraction)
-    print(f"Train: {len(train)} samples | Test: {len(test)} samples")
+    logger.info("Train: %d samples | Test: %d samples", len(train), len(test))
     split = synthetic.engineer_features(train, test, config.synthetic)
-    print(
-        f"Features: {len(split.feature_names)} | Train: {len(split.x_train)} | "
-        f"Test: {len(split.x_test)}"
+    logger.info(
+        "Features: %d | Train: %d | Test: %d",
+        len(split.feature_names),
+        len(split.x_train),
+        len(split.x_test),
     )
     path = synthetic.plot_feature_engineering(
         split,
@@ -174,7 +180,7 @@ def run_synthetic_example(config: RunConfig) -> None:
         config.output.show,
         config.synthetic.rolling_window_days,
     )
-    print(f"Saved: {path}")
+    logger.info("Saved: %s", path)
 
 
 def run_ercot_example(config: RunConfig) -> None:
@@ -183,12 +189,12 @@ def run_ercot_example(config: RunConfig) -> None:
     Args:
         config: Full run configuration.
     """
-    print("== ERCOT load: Exponential Smoothing hold-out forecast ==")
+    logger.info("== ERCOT load: Exponential Smoothing hold-out forecast ==")
     result = ercot.run_ercot_forecast(config.ercot)
-    print(f"Train: {len(result.train)} hours | Hold-out: {len(result.hold_out)} hours")
-    print(f"MAPE: {result.mape * PERCENT:.2f}%")
+    logger.info("Train: %d hours | Hold-out: %d hours", len(result.train), len(result.hold_out))
+    logger.info("MAPE: %.2f%%", result.mape * PERCENT)
     path = ercot.plot_forecast(result, config.output.output_dir, config.output.show)
-    print(f"Saved: {path}")
+    logger.info("Saved: %s", path)
 
 
 def run_temperature_example(config: RunConfig) -> None:
@@ -197,19 +203,19 @@ def run_temperature_example(config: RunConfig) -> None:
     Args:
         config: Full run configuration.
     """
-    print("== Synthetic temperature: sliding windows + Random Forest ==")
+    logger.info("== Synthetic temperature: sliding windows + Random Forest ==")
     result = supervised.run_supervised_example(config.temperature)
-    print(f"Training samples: {result.n_train}")
-    print(f"Test samples: {result.n_test}")
-    print(f"Train RMSE: {result.train_rmse_c:.2f}°C")
-    print(f"Test RMSE:  {result.test_rmse_c:.2f}°C")
-    print(f"CV RMSE: {result.cv_rmse_mean_c:.2f} ± {result.cv_rmse_std_c:.2f}°C")
-    print("Multi-step forecasting:")
+    logger.info("Training samples: %s", result.n_train)
+    logger.info("Test samples: %s", result.n_test)
+    logger.info("Train RMSE: %.2f°C", result.train_rmse_c)
+    logger.info("Test RMSE:  %.2f°C", result.test_rmse_c)
+    logger.info("CV RMSE: %.2f ± %.2f°C", result.cv_rmse_mean_c, result.cv_rmse_std_c)
+    logger.info("Multi-step forecasting:")
     for day, rmse in enumerate(result.horizon_rmse_c, start=1):
-        print(f"Day +{day} RMSE: {rmse:.2f}°C")
+        logger.info("Day +%d RMSE: %.2f°C", day, rmse)
     out = config.output
     for plot in (supervised.plot_forecast_and_residuals, supervised.plot_feature_importance):
-        print(f"Saved: {plot(result, out.output_dir, out.show)}")
+        logger.info("Saved: %s", plot(result, out.output_dir, out.show))
 
 
 def run_polars_example(config: RunConfig) -> None:
@@ -218,23 +224,23 @@ def run_polars_example(config: RunConfig) -> None:
     Args:
         config: Full run configuration.
     """
-    print("== Polars + DuckDB: lag matrix and calendar features ==")
+    logger.info("== Polars + DuckDB: lag matrix and calendar features ==")
     demo = config.polars
     energy = polars_impl.generate_monthly_energy(demo)
     series = energy["energy_mwh"]
     lagged = polars_impl.build_lagged_matrix(series, demo.lags)
-    print(f"Lag matrix shape: {lagged.shape}")
+    logger.info("Lag matrix shape: %s", lagged.shape)
     x, y = polars_impl.make_supervised_from_series(series, demo.supervised_max_lag)
-    print(f"X shape: {x.shape} | y length: {y.len()} | columns: {x.columns}")
+    logger.info("X shape: %s | y length: %s | columns: %s", x.shape, y.len(), x.columns)
     calendar = polars_impl.add_calendar_features(energy, "date")
-    print(calendar.select("date", "year", "month", "day_of_week").head(PREVIEW_ROWS))
+    logger.info("%s", calendar.select("date", "year", "month", "day_of_week").head(PREVIEW_ROWS))
     pandas_lagged = transforms.build_lagged_matrix(series.to_pandas(), demo.lags)
     matches = np.allclose(lagged.to_numpy(), pandas_lagged.to_numpy())
-    print(f"Matches pandas implementation: {matches}")
+    logger.info("Matches pandas implementation: %s", matches)
     path = config.output.output_dir / LAG_MATRIX_NAME
     path.parent.mkdir(parents=True, exist_ok=True)
     lagged.write_csv(path)
-    print(f"Saved: {path}")
+    logger.info("Saved: %s", path)
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -243,6 +249,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     Args:
         argv: Command line arguments (defaults to ``sys.argv[1:]``).
     """
+    logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = build_parser().parse_args(argv)
     config = build_config(args)
     runners = {

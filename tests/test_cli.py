@@ -1,5 +1,6 @@
 """Tests for CLI flag parsing into the frozen run config."""
 
+import logging
 from pathlib import Path
 
 from ts_feature_engineering import cli
@@ -39,8 +40,9 @@ def test_overrides_parse_each_type() -> None:
     assert args.sections == ["toy"]
 
 
-def test_toy_section_prints_article_values(capsys) -> None:
+def test_toy_section_logs_article_values(caplog) -> None:
+    caplog.set_level(logging.INFO)
     cli.main(["--sections", "toy"])
-    out = capsys.readouterr().out
+    out = caplog.text
     assert "First Difference: [2. 3. 4. 5.]" in out
     assert "Min-Max Scaled: [0.   0.25 0.5  0.75 1.  ]" in out
