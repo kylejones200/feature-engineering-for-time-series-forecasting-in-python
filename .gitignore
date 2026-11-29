@@ -35,3 +35,7 @@ service-account*.json
 .AppleDouble
 # Backup files (may contain secrets)
 *.bak
+
+# Data file written by `python -m ts_feature_engineering.article_data` for the article's code
+/ercot_load_data.csv
+*.csv.partial
