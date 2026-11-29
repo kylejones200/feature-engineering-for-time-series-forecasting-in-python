@@ -28,6 +28,18 @@ sections with `--sections`, for example
 Every setting is a flag named `--<section>-<field>`; `--help` lists them with the article
 defaults, for example `--ercot-hold-out-hours 48` or `--synthetic-lags-days 1,7,14`.
 
+### Run the article's code as published
+
+The post's ERCOT code reads `ercot_load_data.csv` from the working directory. Write it at the
+repo root (downloaded from the datasets repo, SHA-256 checked; the file is git-ignored):
+
+```bash
+uv run python -m ts_feature_engineering.article_data
+```
+
+Then paste the post's ERCOT block into `uv run python` from the repo root; its
+`pd.read_csv("ercot_load_data.csv")` line reads that file.
+
 Tests and lint:
 
 ```bash
